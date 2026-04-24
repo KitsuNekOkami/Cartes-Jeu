@@ -1,0 +1,8 @@
+{
+  "name": "Cartes Jeu",
+  "short_name": "Cartes",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#000",
+  "theme_color": "#000"
+}

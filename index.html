@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Deck de cartes</title>
+
+<link rel="manifest" href="manifest.json">
+
+<style>
+body {
+  margin: 0;
+  background: radial-gradient(circle, #1a1a1a, #000);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: sans-serif;
+  color: white;
+}
+
+/* CARTE */
+.card {
+  width: 320px;
+  height: 480px;
+  border-radius: 20px;
+  padding: 20px;
+  margin: 20px;
+}
+
+.card.challenge { background: linear-gradient(135deg, #ff6a00, #ff0000); }
+.card.event { background: linear-gradient(135deg, #0066ff, #00ccff); }
+
+/* animations */
+.draw { animation: flip 0.6s; }
+.shuffle { animation: shake 0.4s; }
+
+@keyframes flip {
+  0% { transform: rotateY(0); }
+  50% { transform: rotateY(90deg); }
+  100% { transform: rotateY(0); }
+}
+
+@keyframes shake {
+  25% { transform: translateX(-10px); }
+  50% { transform: translateX(10px); }
+}
+
+/* boutons */
+button {
+  margin: 5px;
+  padding: 10px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+}
+
+/* éditeur */
+.editor {
+  width: 320px;
+  margin-top: 20px;
+}
+
+input, textarea, select {
+  width: 100%;
+  margin-top: 5px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- CARTE -->
+<div id="card" class="card challenge">
+  <div id="type">Deck prêt</div>
+  <h2 id="title">Choisis un deck</h2>
+  <p id="text"></p>
+</div>
+
+<!-- BOUTONS -->
+<div>
+  <button onclick="draw('challenge')">Challenge</button>
+  <button onclick="draw('event')">Event</button>
+  <button onclick="resetDeck()">Reset</button>
+</div>
+
+<audio id="sound" src="https://www.soundjay.com/misc/sounds/card-flip-1.mp3"></audio>
+
+<!-- ÉDITEUR -->
+<div class="editor">
+  <h3>Ajouter une carte</h3>
+
+  <select id="editType">
+    <option value="challenge">Challenge</option>
+    <option value="event">Event</option>
+  </select>
+
+  <input id="editTitle" placeholder="Titre">
+  <textarea id="editText" placeholder="Texte"></textarea>
+
+  <button onclick="addCard()">Ajouter</button>
+  <button onclick="loadCardsList()">Voir cartes</button>
+
+<h3>Importer JSON</h3>
+
+<textarea id="importJson" placeholder="Colle ton JSON ici"></textarea>
+<button onclick="importJSON()">Importer</button>
+
+  <div id="cardsList"></div>
+</div>
+
+<script>
+let allCards = JSON.parse(localStorage.getItem("cards")) || [];
+
+let decks = { challenge: [], event: [] };
+
+resetDeck();
+
+/* RESET */
+function resetDeck() {
+  decks.challenge = allCards.filter(c => c.type === "challenge");
+  decks.event = allCards.filter(c => c.type === "event");
+}
+
+/* PIOCHE */
+function draw(type) {
+  let deck = decks[type];
+
+  if (deck.length === 0) {
+    alert("Deck vide !");
+    return;
+  }
+
+  const cardElement = document.getElementById("card");
+  const sound = document.getElementById("sound");
+
+  cardElement.classList.add("shuffle");
+
+  setTimeout(() => {
+    const index = Math.floor(Math.random() * deck.length);
+    const card = deck.splice(index, 1)[0];
+
+    cardElement.classList.remove("challenge", "event");
+    cardElement.classList.add(card.type);
+
+    document.getElementById("title").innerText = card.title;
+    document.getElementById("text").innerText = card.text_fr;
+    document.getElementById("type").innerText = card.type.toUpperCase();
+
+    cardElement.classList.add("draw");
+
+    sound.currentTime = 0;
+    sound.play();
+
+    if (navigator.vibrate) navigator.vibrate(50);
+
+  }, 200);
+
+  setTimeout(() => {
+    cardElement.classList.remove("draw", "shuffle");
+  }, 700);
+}
+
+/* AJOUT */
+function addCard() {
+  const type = document.getElementById("editType").value;
+  const title = document.getElementById("editTitle").value;
+  const text = document.getElementById("editText").value;
+
+  if (!title || !text) {
+    alert("Remplis tous les champs");
+    return;
+  }
+
+  const newCard = {
+    id: Date.now(),
+    type,
+    title,
+    text_fr: text
+  };
+
+  allCards.push(newCard);
+  saveCards();
+  resetDeck();
+
+  document.getElementById("editTitle").value = "";
+  document.getElementById("editText").value = "";
+}
+
+/* SAVE */
+function saveCards() {
+  localStorage.setItem("cards", JSON.stringify(allCards));
+}
+
+/* LISTE */
+function loadCardsList() {
+  const container = document.getElementById("cardsList");
+  container.innerHTML = "";
+
+  allCards.forEach(card => {
+    const div = document.createElement("div");
+
+    div.innerHTML = `
+      <b>${card.title}</b> (${card.type})<br>
+      <small>${card.text_fr}</small><br>
+      <button onclick="deleteCard(${card.id})">Supprimer</button>
+      <hr>
+    `;
+
+    container.appendChild(div);
+  });
+}
+
+/* DELETE */
+function deleteCard(id) {
+  allCards = allCards.filter(c => c.id !== id);
+  saveCards();
+  loadCardsList();
+  resetDeck();
+}
+
+/* 👇 AJOUT ICI */
+function importJSON() {
+  const input = document.getElementById("importJson").value;
+
+  try {
+    const parsed = JSON.parse(input);
+
+    if (!Array.isArray(parsed)) {
+      alert("Le JSON doit être une liste de cartes");
+      return;
+    }
+
+    parsed.forEach(card => {
+      if (!card.type || !card.title || !card.text_fr) return;
+
+      allCards.push({
+        id: Date.now() + Math.random(),
+        type: card.type,
+        title: card.title,
+        text_fr: card.text_fr
+      });
+    });
+
+    saveCards();
+    resetDeck();
+    alert("Import réussi !");
+  } catch (e) {
+    alert("JSON invalide !");
+    console.error(e);
+  }
+}
+
+/* PWA */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+
+</body>
+</html>
